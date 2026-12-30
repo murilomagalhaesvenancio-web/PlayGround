@@ -5,17 +5,34 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <title>CRYO — Dungeon Crawl</title>
   <style>
-    :html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#11100f;font-family:Georgia,serif;touch-action:none}
-    body{display:grid;place-items:center;color:#f3ebd5}
-    canvas{width:min(100vw,calc(100vh * 16 / 10));height:min(100vh,calc(100vw * 10 / 16));image-rendering:pixelated;box-shadow:0 0 50px #000}
+    *{box-sizing:border-box}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0c0b;font-family:Georgia,serif;touch-action:none;overscroll-behavior:none}
+    body{display:grid;place-items:center;color:#f3ebd5;background:radial-gradient(ellipse at center,#252521 0%,#10110f 68%,#090a09 100%)}
+    canvas{display:block;width:min(100vw,calc(100vh * 16 / 10));height:min(100vh,calc(100vw * 10 / 16));image-rendering:pixelated;box-shadow:0 20px 70px #000b;border:1px solid #625746;border-radius:4px;touch-action:none}
+    @media (max-aspect-ratio: 16/10){canvas{width:100vw;height:auto;max-height:100vh}}
+    #mobile-ui{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
+    .stick,.fire-btn{position:absolute;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+    .stick{width:132px;height:132px;left:24px;bottom:24px;border:2px solid #aeb6a080;background:radial-gradient(circle,#8b988b22 0 38%,#20231f99 39% 62%,#11120fcc 63%);box-shadow:0 8px 25px #0009,inset 0 0 18px #c8d0b822}
+    .stick::after{content:'';position:absolute;width:58px;height:58px;left:37px;top:37px;border-radius:50%;border:1px solid #dce2cf55;background:radial-gradient(circle at 35% 30%,#aab5a0,#697264 62%,#4b514a);box-shadow:0 5px 14px #000b;transform:translate(var(--stick-dx,0),var(--stick-dy,0));transition:transform .05s linear}
+    #aim-stick{left:auto;right:24px}
+    .fire-btn{right:172px;bottom:32px;width:82px;height:82px;border:2px solid #e0b4a0bb;background:radial-gradient(circle,#b95e51 0 44%,#74382f 45% 68%,#3a2925 69%);box-shadow:0 8px 24px #000b,inset 0 0 14px #efbd9a55;color:#fff1d9;font:bold 16px Georgia;text-align:center;line-height:78px}
+    .stick-label{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);font:10px Georgia;color:#bbb59f88;letter-spacing:2px}
+    @media (pointer:coarse),(max-width:900px){#mobile-ui{display:block}canvas{margin-bottom:0}}
+    @media (max-height:500px){.stick{width:108px;height:108px}.stick::after{width:48px;height:48px;left:28px;top:28px}.fire-btn{width:72px;height:72px;line-height:68px;right:140px}.stick-label{display:none}}
   </style>
 </head>
 <body><canvas id="game" width="960" height="600"></canvas>
+<div id="mobile-ui">
+  <div id="move-stick" class="stick"><span class="stick-label">MOV</span></div>
+  <div id="aim-stick" class="stick"><span class="stick-label">MIRA</span></div>
+  <div id="fire-btn" class="fire-btn">TIRO</div>
+</div>
 <script>
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 ctx.imageSmoothingEnabled=false;
 const W=960,H=600;
 let keys={},touch={},time=0,last=0,mode='title',shake=0;
+const stickInput={move:{x:0,y:0},aim:{x:0,y:0},fire:false};
 const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let player,rooms=[],roomIndex=0,particles=[],bullets=[],enemies=[],drops=[],projectiles=[],roomCleared=false;
 const upgrades=[
@@ -54,11 +71,43 @@ function emit(x,y,c,n=5){for(let i=0;i<n;i++)particles.push({x,y,vx:rand(-100,10
 function addBullet(x,y,vx,vy,from='player'){
  if(from==='player')bullets.push({x,y,vx,vy,r:7,life:2,pierce:player.pierce,hits:0});else projectiles.push({x,y,vx,vy,r:7,life:5});
 }
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.prevent.preventDefault?.()});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-addEventListener('pointerdown',e=>pointer(e));addEventListener('pointermove',e=>{if(e.buttons)pointer(e)});addEventListener('pointerup',()=>touch={});
-function pointer(e){const b=canvas.getBoundingClientRect(),x=(e.clientX-b.left)/b.width*W,y=(e.clientY-b.top)/b.height*H;touch={x,y};}
-function tx(n){if(!touch.x)return 0;if(n==='l')return touch.x<480?-1:0;if(n==='r')return touch.x<480?1:0;if(n==='u')return touch.y<300?-1:0;if(n==='d')return touch.y<300?1:0;return 0}
+
+function setupStick(id,keyName){
+ const el=document.getElementById(id), knob=el;
+ let pointerId=null;
+ function point(e){
+  const r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=e.clientX-cx,dy=e.clientY-cy,max=r.width*.34,len=Math.hypot(dx,dy)||1;
+  if(len>max){dx=dx/len*max;dy=dy/len*max}
+  el.style.setProperty('--dx',dx+'px');el.style.setProperty('--dy',dy+'px');
+  el.style.setProperty('--knob-x',(dx/max)+'px');el.style.setProperty('--knob-y',(dy/max)+'px');
+  el.style.setProperty('background-position',`calc(50% + ${dx}px) calc(50% + ${dy}px)`);
+  knob.style.setProperty('--stick-dx',dx+'px');knob.style.setProperty('--stick-dy',dy+'px');
+  knob.style.setProperty('--stick-x',(dx/max).toFixed(3));knob.style.setProperty('--stick-y',(dy/max).toFixed(3));
+  stickInput[keyName].x=dx/max;stickInput[keyName].y=dy/max;
+ }
+ el.addEventListener('pointerdown',e=>{pointerId=e.pointerId;el.setPointerCapture(pointerId);point(e);e.preventDefault()});
+ el.addEventListener('pointermove',e=>{if(e.pointerId===pointerId)point(e)});
+ function release(e){if(e.pointerId!==pointerId)return;pointerId=null;el.style.setProperty('--stick-dx','0px');el.style.setProperty('--stick-dy','0px');el.style.setProperty('--stick-x','0');el.style.setProperty('--stick-y','0');stickInput[keyName].x=0;stickInput[keyName].y=0}
+ el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);
+}
+setupStick('move-stick','move');setupStick('aim-stick','aim');
+
+const moveStick=document.getElementById('move-stick'),aimStick=document.getElementById('aim-stick');
+moveStick.style.setProperty('--stick-dx','0px');aimStick.style.setProperty('--stick-dx','0px');
+function syncStickVisuals(){
+ moveStick.style.setProperty('--after-x',stickInput.move.x+'px');moveStick.style.setProperty('--after-y',stickInput.move.y+'px');
+ aimStick.style.setProperty('--after-x',stickInput.aim.x+'px');aimStick.style.setProperty('--after-y',stickInput.aim.y+'px');
+}
+const fireBtn=document.getElementById('fire-btn');
+function setFire(v){stickInput.fire=v}
+fireBtn.addEventListener('pointerdown',e=>{setFire(true);fireBtn.setPointerCapture(e.pointerId);e.preventDefault()});
+fireBtn.addEventListener('pointerup',()=>setFire(false));fireBtn.addEventListener('pointercancel',()=>setFire(false));
+
+// Keep joystick knobs moving with CSS variables.
+moveStick.addEventListener('pointermove',()=>syncStickVisuals());aimStick.addEventListener('pointermove',()=>syncStickVisuals());
 function startFire(vx,vy){if(player.cd<=0){
  let dirs=[[vx,vy]];if(player.triple)dirs.push([vx*.75-vy*.65,vy*.75+vx*.65],[vx*.75+vy*.65,vy*.75-vx*.65]);
  dirs.forEach(d=>addBullet(player.x+d[0]*18,player.y+d[1]*18,d[0]*330,d[1]*330));player.cd=player.rate;
