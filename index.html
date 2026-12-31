@@ -5,18 +5,21 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <title>CRYO — Dungeon Crawl</title>
   <style>
+    :root{--ink:#090d12;--steel:#aab8c6;--ice:#87c7dc;--glass:rgba(10,18,24,.72)}
     *{box-sizing:border-box}
-    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#0b0c0b;font-family:Georgia,serif;touch-action:none;overscroll-behavior:none}
-    body{display:grid;place-items:center;color:#f3ebd5;background:radial-gradient(ellipse at center,#252521 0%,#10110f 68%,#090a09 100%)}
-    canvas{display:block;width:min(100vw,calc(100vh * 16 / 10));height:min(100vh,calc(100vw * 10 / 16));image-rendering:auto;box-shadow:0 20px 70px #000b;border:1px solid #625746;border-radius:4px;touch-action:none}
-    @media (max-aspect-ratio: 16/10){canvas{width:100vw;height:auto;max-height:100vh}}
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070a0d;font-family:"Trebuchet MS",Inter,system-ui,sans-serif;touch-action:none;overscroll-behavior:none}
+    body{display:grid;place-items:center;color:#edf7ff;background:radial-gradient(circle at 50% 42%,#1b2830 0%,#0c1116 48%,#050708 100%)}
+    body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;background-image:linear-gradient(rgba(128,180,205,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(128,180,205,.06) 1px,transparent 1px);background-size:32px 32px;mask-image:radial-gradient(circle,#000 15%,transparent 75%)}
+    canvas{display:block;width:min(100vw,calc(100vh * 16 / 10));height:min(100vh,calc(100vw * 10 / 16));image-rendering:auto;box-shadow:0 28px 90px #000e,0 0 0 1px #6f7d862e,inset 0 0 0 1px #c9d7de10;border:1px solid #71808a;border-radius:7px;touch-action:none}
+    @media (max-aspect-ratio:16/10){canvas{width:100vw;height:auto;max-height:100vh;border-radius:0}}
     #mobile-ui{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
     .stick,.fire-btn{position:absolute;border-radius:50%;pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none}
-    .stick{width:132px;height:132px;left:24px;bottom:24px;border:2px solid #aeb6a080;background:radial-gradient(circle,#8b988b22 0 38%,#20231f99 39% 62%,#11120fcc 63%);box-shadow:0 8px 25px #0009,inset 0 0 18px #c8d0b822}
-    .stick::after{content:'';position:absolute;width:58px;height:58px;left:37px;top:37px;border-radius:50%;border:1px solid #dce2cf55;background:radial-gradient(circle at 35% 30%,#aab5a0,#697264 62%,#4b514a);box-shadow:0 5px 14px #000b;transform:translate(var(--stick-dx,0),var(--stick-dy,0));transition:transform .05s linear}
+    .stick{width:132px;height:132px;left:24px;bottom:24px;border:1px solid #a8bac8a8;background:radial-gradient(circle,#87b0c018 0 28%,#1b2930a8 29% 48%,#090d11cc 49% 68%,#020405dd 69%);box-shadow:0 12px 32px #000b,inset 0 0 22px #a8d8e91c,inset 0 1px 1px #d9edf7aa}
+    .stick::before{content:"";position:absolute;inset:15px;border:1px solid #87a8b52e;border-radius:50%;background:linear-gradient(90deg,transparent 49%,#a8c3cf20 50%,transparent 51%),linear-gradient(transparent 49%,#a8c3cf20 50%,transparent 51%)}
+    .stick::after{content:'';position:absolute;width:58px;height:58px;left:37px;top:37px;border-radius:50%;border:1px solid #d5ebf3cc;background:radial-gradient(circle at 35% 28%,#c4d3d7,#77858a 58%,#3e4a4e);box-shadow:0 7px 16px #000c,inset 0 1px 2px #edfaff;transform:translate(var(--stick-dx,0),var(--stick-dy,0));transition:transform .05s linear}
     #aim-stick{left:auto;right:24px}
-    .fire-btn{right:172px;bottom:32px;width:82px;height:82px;border:2px solid #e0b4a0bb;background:radial-gradient(circle,#b95e51 0 44%,#74382f 45% 68%,#3a2925 69%);box-shadow:0 8px 24px #000b,inset 0 0 14px #efbd9a55;color:#fff1d9;font:bold 16px Georgia;text-align:center;line-height:78px}
-    .stick-label{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);font:10px Georgia;color:#bbb59f88;letter-spacing:2px}
+    .fire-btn{right:172px;bottom:32px;width:82px;height:82px;border:1px solid #d8e7edaa;background:radial-gradient(circle at 35% 28%,#91bdca,#58727b 48%,#26343a 72%,#10171a 73%);box-shadow:0 10px 26px #000b,inset 0 2px 3px #effcff88,inset 0 -4px 9px #071015;color:#eafaff;font:800 13px "Trebuchet MS",sans-serif;text-align:center;line-height:78px;letter-spacing:1px}
+    .stick-label{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);font:800 9px "Trebuchet MS",sans-serif;color:#c4d0d7aa;letter-spacing:2px;text-shadow:0 2px 4px #000}
     @media (pointer:coarse),(max-width:900px){#mobile-ui{display:block}canvas{margin-bottom:0}.stick{bottom:calc(24px + env(safe-area-inset-bottom))}.fire-btn{right:28px;bottom:calc(170px + env(safe-area-inset-bottom))}}
     @media (max-height:500px){.stick{width:108px;height:108px;bottom:calc(12px + env(safe-area-inset-bottom))}.stick::after{width:48px;height:48px;left:28px;top:28px}.fire-btn{width:72px;height:72px;line-height:68px;right:28px;bottom:calc(132px + env(safe-area-inset-bottom))}.stick-label{display:none}}
   </style>
