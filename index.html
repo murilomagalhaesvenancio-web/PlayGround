@@ -39,6 +39,7 @@ const stickInput={move:{x:0,y:0},aim:{x:0,y:0},fire:false};
 let lastAim={x:1,y:0};
 const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let player,rooms=[],roomIndex=0,particles=[],bullets=[],enemies=[],drops=[],projectiles=[],roomCleared=false;
+let roomTransition=false,roomTransitionTime=0;
 const upgrades=[
  {n:'OLHO DE GATILHO',d:'+ velocidade e dano',t:'rate'},
  {n:'CORACAO GELADO',d:'+ vida máxima',t:'heart'},
@@ -130,6 +131,7 @@ function setupStick(id,keyName){
 function update(dt){
  time+=dt;if(mode==='title'||mode==='gameover'||mode==='win')return;
  if(mode==='upgrade'){if(keys[' ' ]||keys.enter||mouseTap()){}return}
+ if(roomTransition){roomTransitionTime-=dt;if(roomTransitionTime<=0)roomTransition=false;return}
  player.cd-=dt;player.inv-=dt;
   let dx=stickInput.move.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
   let dy=stickInput.move.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
@@ -156,9 +158,12 @@ function update(dt){
  for(let i=drops.length-1;i>=0;i--)if(Math.hypot(drops[i].x-player.x,drops[i].y-player.y)<24){player.coins++;player.score+=25;drops.splice(i,1)}
  particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt});particles=particles.filter(p=>p.life>0);
  if(!roomCleared&&enemies.length===0){roomCleared=true;rooms[roomIndex].cleared=true;if(rooms[roomIndex].kind==='treasure'||rooms[roomIndex].kind==='enemy')offerUpgrade()}
- // change rooms through doors
- if(player.y<72&&rooms[roomIndex].doors.u){roomIndex-=3;player.y=500;spawnRoom()} if(player.y>518&&rooms[roomIndex].doors.d){roomIndex+=3;player.y=92;spawnRoom()}
- if(player.x<72&&rooms[roomIndex].doors.l){roomIndex--;player.x=870;spawnRoom()} if(player.x>888&&rooms[roomIndex].doors.r){roomIndex++;player.x=92;spawnRoom()}
+ // Transição de 1 segundo ao atravessar uma porta.
+ function enterRoom(nextIndex,x,y){roomTransition=true;roomTransitionTime=1;roomIndex=nextIndex;player.x=x;player.y=y;spawnRoom()}
+ if(player.y<72&&rooms[roomIndex].doors.u)enterRoom(roomIndex-3,480,500)
+ else if(player.y>518&&rooms[roomIndex].doors.d)enterRoom(roomIndex+3,480,92)
+ else if(player.x<72&&rooms[roomIndex].doors.l)enterRoom(roomIndex-1,870,300)
+ else if(player.x>888&&rooms[roomIndex].doors.r)enterRoom(roomIndex+1,92,300)
  shake*=.85;
 }
 let upgradeChoices=[];
@@ -175,7 +180,9 @@ function seeded(n){const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floo
  function drawBlob(c,x,y,rx,ry,fill,stroke,seed,line=3,wobble=.08){blobPath(c,x,y,rx,ry,seed,wobble);c.fillStyle=fill;c.fill();c.lineJoin='round';c.lineWidth=line;c.strokeStyle=stroke;c.stroke()}
  function draw(){ctx.save();ctx.translate(rand(-shake,shake),rand(-shake,shake));
  if(mode==='title'){drawTitle();ctx.restore();return}
- drawRoom();drawHUD();ctx.restore();
+ drawRoom();drawHUD();
+ if(roomTransition){let alpha=1-Math.abs(roomTransitionTime-.5)*2;alpha=clamp(alpha,0,1);ctx.fillStyle=`rgba(5,9,12,${alpha})`;ctx.fillRect(0,0,W,H)}
+ ctx.restore();
 }
 function drawTitle(){
   ctx.fillStyle='#191715';ctx.fillRect(0,0,W,H);
