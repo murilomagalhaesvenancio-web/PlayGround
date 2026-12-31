@@ -160,10 +160,10 @@ function update(dt){
  if(!roomCleared&&enemies.length===0){roomCleared=true;rooms[roomIndex].cleared=true;if(rooms[roomIndex].kind==='treasure'||rooms[roomIndex].kind==='enemy')offerUpgrade()}
  // Transição de 1 segundo ao atravessar uma porta.
  function enterRoom(nextIndex,x,y){roomTransition=true;roomTransitionTime=1;roomIndex=nextIndex;player.x=x;player.y=y;spawnRoom()}
- if(player.y<72&&rooms[roomIndex].doors.u)enterRoom(roomIndex-3,480,500)
- else if(player.y>518&&rooms[roomIndex].doors.d)enterRoom(roomIndex+3,480,92)
- else if(player.x<72&&rooms[roomIndex].doors.l)enterRoom(roomIndex-1,870,300)
- else if(player.x>888&&rooms[roomIndex].doors.r)enterRoom(roomIndex+1,92,300)
+ if(player.y<=90&&rooms[roomIndex].doors.u)enterRoom(roomIndex-3,480,500)
+ else if(player.y>=510&&rooms[roomIndex].doors.d)enterRoom(roomIndex+3,480,92)
+ else if(player.x<=78&&rooms[roomIndex].doors.l)enterRoom(roomIndex-1,870,300)
+ else if(player.x>=882&&rooms[roomIndex].doors.r)enterRoom(roomIndex+1,92,300)
  shake*=.85;
 }
 let upgradeChoices=[];
