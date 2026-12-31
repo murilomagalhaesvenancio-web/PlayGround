@@ -50,11 +50,19 @@ const upgrades=[
 function reset(){
  player={x:480,y:300,r:15,hp:6,maxHp:6,speed:145,damage:20,rate:.35,cd:0,shots:[],triple:false,pierce:false,inv:0,coins:0,score:0};
  bullets=[];projectiles=[];particles=[];drops=[];roomIndex=0;rooms=[];
- for(let i=0;i<13;i++){rooms.push({cleared:i===0,visited:i===0,kind:i===12?'boss':(i>0&&Math.random()<.25?'treasure':'enemy'),doors:{u:false,d:false,l:false,r:false}})}
- // caminho linear com mapas laterais em forma de cruz
- rooms[0].doors.r=true; rooms[1].doors.l=true; rooms[1].doors.r=true; rooms[2].doors.l=true;rooms[2].doors.d=true;
- rooms[5].doors.u=true;rooms[5].doors.r=true;rooms[6].doors.l=true;rooms[6].doors.r=true;rooms[7].doors.l=true;
- rooms[7].doors.d=true;rooms[10].doors.u=true;rooms[10].doors.r=true;rooms[11].doors.l=true;rooms[11].doors.r=true;rooms[12].doors.l=true;
+ for(let i=0;i<13;i++){rooms.push({cleared:i===0,visited:i===0,kind:i===12?'boss':(i>0&&Math.random()<.25?'treasure':'enemy'),layout:i%6,doors:{u:false,d:false,l:false,r:false}})}
+ // Grade navegável em forma de circuito com desvios laterais.
+ rooms[0].doors.r=true;
+ rooms[1].doors.l=true;rooms[1].doors.r=true;rooms[1].doors.d=true;
+ rooms[2].doors.l=true;rooms[2].doors.d=true;
+ rooms[4].doors.d=true;
+ rooms[5].doors.r=true;rooms[5].doors.u=true;
+ rooms[6].doors.l=true;rooms[6].doors.r=true;
+ rooms[7].doors.l=true;rooms[7].doors.d=true;
+ rooms[8].doors.u=true;
+ rooms[10].doors.u=true;rooms[10].doors.r=true;
+ rooms[11].doors.l=true;rooms[11].doors.r=true;
+ rooms[12].doors.l=true;
  spawnRoom(); mode='play';
 }
 function spawnRoom(){
